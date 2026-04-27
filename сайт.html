@@ -1,0 +1,759 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+
+const CONTACT_PHONE_DISPLAY = "+7 (495) 660-30-60";
+const CONTACT_PHONE_HREF = "tel:+74956603060";
+const COMPANY_NAME = "Надёжный контакт";
+const ADDRESS = "Московская область, Люберцы, пос. Жилино-1, 27-й км Новорязанского шоссе, дом 2/11";
+const EMAIL = "6603060@mail.ru";
+const YANDEX_MAP_SRC = "https://yandex.ru/map-widget/v1/?text=%D0%9D%D0%B0%D0%B4%D0%B5%D0%B6%D0%BD%D1%8B%D0%B9%20%D0%BA%D0%BE%D0%BD%D1%82%D0%B0%D0%BA%D1%82%2C%2027-%D0%B9%20%D0%BA%D0%BC%20%D0%9D%D0%BE%D0%B2%D0%BE%D1%80%D1%8F%D0%B7%D0%B0%D0%BD%D1%81%D0%BA%D0%BE%D0%B3%D0%BE%20%D1%88%D0%BE%D1%81%D1%81%D0%B5%202%2F11&z=16";
+const YANDEX_ROUTE_URL = "https://yandex.ru/maps/?text=Надежный контакт, 27-й км Новорязанского шоссе 2/11";
+
+function Icon({ name, className = "" }) {
+  const icons = {
+    phone: "☎",
+    pin: "⌖",
+    clock: "◷",
+    wrench: "⚙",
+    bolt: "ϟ",
+    shield: "✓",
+    truck: "▰",
+    gauge: "◉",
+    battery: "▣",
+    snow: "✳",
+    file: "▤",
+    arrow: "→",
+    menu: "☰",
+    close: "×",
+    star: "★",
+    check: "✓",
+    map: "▧",
+    call: "☎",
+  };
+
+  return (
+    <span aria-hidden="true" className={`inline-flex select-none items-center justify-center font-black leading-none ${className}`}>
+      {icons[name] || "•"}
+    </span>
+  );
+}
+
+function Button({ children, href, variant = "primary", className = "", type = "button", onClick, target }) {
+  const base = "inline-flex items-center justify-center rounded-2xl px-6 py-4 text-base font-bold transition active:scale-[0.98]";
+  const styles = variant === "outline" ? "border border-white/20 bg-white/5 text-white hover:bg-white/10" : "bg-yellow-400 text-slate-950 hover:bg-yellow-300";
+
+  if (href) {
+    return (
+      <a href={href} target={target} rel={target === "_blank" ? "noreferrer" : undefined} className={`${base} ${styles} ${className}`}>
+        {children}
+      </a>
+    );
+  }
+
+  return (
+    <button type={type} onClick={onClick} className={`${base} ${styles} ${className}`}>
+      {children}
+    </button>
+  );
+}
+
+function Card({ children, className = "", id }) {
+  return (
+    <div id={id} className={`rounded-3xl border ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+function Reveal({ children, className = "", delay = 0, y = 28 }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+
+    let fallbackTimer;
+
+    const show = () => setVisible(true);
+
+    // Важно: контент не должен зависеть только от IntersectionObserver.
+    // В preview/canvas и некоторых iframe он может не сработать, поэтому есть fallback.
+    fallbackTimer = window.setTimeout(show, 300 + delay);
+
+    if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
+      show();
+      return () => window.clearTimeout(fallbackTimer);
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          show();
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.05, rootMargin: "120px 0px 120px 0px" }
+    );
+
+    observer.observe(node);
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      observer.disconnect();
+    };
+  }, [delay]);
+
+  return (
+    <div
+      ref={ref}
+      className={`transition-all duration-700 ease-out will-change-transform ${visible ? "opacity-100 blur-0" : "opacity-70 blur-0"} ${className}`}
+      style={{
+        transitionDelay: visible ? `${delay}ms` : "0ms",
+        transform: visible ? "translateY(0) scale(1)" : `translateY(${y}px) scale(0.99)`,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Section({ children, id, className = "" }) {
+  return (
+    <section id={id} className={className}>
+      <Reveal>{children}</Reveal>
+    </section>
+  );
+}
+
+const serviceHighlights = [
+  {
+    icon: "bolt",
+    title: "Автоэлектрика и электроника",
+    text: "Сложная диагностика проводки, CAN-линий, блоков управления, ABS/EBS, EDC, AdBlue и электронных систем грузовиков.",
+  },
+  {
+    icon: "gauge",
+    title: "Пневматика и тормозные системы",
+    text: "Поиск утечек, диагностика пневмоконтуров, тормозной логики, модуляторов, клапанов и систем прицепов/полуприцепов.",
+  },
+  {
+    icon: "file",
+    title: "ДОПОГ, тахографы, метрология",
+    text: "Комплектация под ДОПОГ, тахографы с СКЗИ, карты водителя, поверка тахографов, цистерн и температурных регистраторов.",
+  },
+  {
+    icon: "wrench",
+    title: "Механика, сварка, спецтехника",
+    text: "Грузовой сход-развал, шкворни, сцепление под ключ, сварочный участок и работы по спецнадстройкам.",
+  },
+];
+
+const allServices = [
+  {
+    group: "Автоэлектрика, электроника и диагностика",
+    items: [
+      {
+        name: "Ремонт автоэлектрики грузовиков и прицепов",
+        details: "Диагностика электрических цепей, поиск обрывов и коротких замыканий, проверка питания и массы, восстановление штатной проводки, разъёмов, жгутов, блоков управления и исполнительных элементов. Сначала фиксируются симптомы и ошибки, затем проверяются цепи под нагрузкой, после ремонта проводится контрольная проверка.",
+      },
+      {
+        name: "Ремонт генераторов и стартеров",
+        details: "Проверка зарядки, просадки напряжения, силовых кабелей, втягивающих реле, щёточных узлов, подшипников и контактов. После дефектации узел ремонтируется или меняется по согласованию.",
+      },
+      {
+        name: "Отключение или ремонт EGR",
+        details: "Диагностика системы рециркуляции, проверка клапана, датчиков, проводки и управляющих сигналов. Работы требуют аккуратного подхода, потому что вмешательство в экологические системы может влиять на соответствие автомобиля требованиям эксплуатации.",
+      },
+      {
+        name: "AdBlue / мочевина",
+        details: "Диагностика насосного модуля, форсунки, датчиков NOx, датчика уровня/качества, проводки, CAN-связи и ошибок SCR. После выявления причины согласуется ремонт, замена или восстановление работоспособности системы.",
+      },
+      {
+        name: "Адаптация, прописывание и параметрирование блоков управления",
+        details: "Работы после замены электронных блоков, датчиков, модулей или компонентов. Проверяется совместимость, выполняется настройка параметров и контрольная диагностика.",
+      },
+      {
+        name: "Снятие сроков технического обслуживания",
+        details: "Сброс сервисных интервалов после обслуживания, проверка корректности отображения на панели и отсутствие активных критических предупреждений.",
+      },
+    ],
+  },
+  {
+    group: "Пневматика, тормоза, ABS и EBS",
+    items: [
+      {
+        name: "Ремонт пневматики грузовиков и прицепов",
+        details: "Поиск утечек воздуха, проверка компрессора, осушителя, ресиверов, магистралей, кранов, клапанов, модуляторов и контуров. Сначала локализуется неисправность, затем выполняется ремонт, после чего система проверяется на удержание давления и корректность работы.",
+      },
+      {
+        name: "Диагностика и ремонт тормозных систем",
+        details: "Проверка давления по контурам, реакции тормозной системы, работы прицепной линии, датчиков, исполнительных механизмов и электронных модулей управления.",
+      },
+      {
+        name: "Установка ABS",
+        details: "Подбор компонентов, монтаж датчиков, прокладка проводки, подключение электронного блока, проверка сигналов и контрольная диагностика после установки.",
+      },
+      {
+        name: "Системы WABCO, Knorr-Bremse, Haldex",
+        details: "Диагностика электронно-пневматических систем, чтение ошибок, проверка модуляторов, датчиков скорости, питания, массы и линий связи.",
+      },
+    ],
+  },
+  {
+    group: "Ходовая часть, геометрия и механические работы",
+    items: [
+      {
+        name: "Грузовой сход-развал",
+        details: "Проверка и регулировка общего и индивидуального схождения, положения рулевого колеса, развала, продольного и поперечного углов наклона шкворней, соотношения углов в повороте, максимального угла поворота, перекоса и смещения осей.",
+      },
+      {
+        name: "Проверка и регулировка соосности прицепов и полуприцепов",
+        details: "Измерение осей относительно центральной оси транспортного средства, выявление перекоса и смещения. Это снижает ускоренный износ шин, улучшает управляемость и помогает снизить расход топлива.",
+      },
+      {
+        name: "Замена шкворней",
+        details: "Дефектация поворотного узла, разборка, замена шкворней и сопутствующих элементов, сборка, смазка и проверка люфтов. После таких работ желательно проверить углы установки колёс.",
+      },
+      {
+        name: "Замена комплекта сцепления под ключ",
+        details: "Снятие КПП, проверка корзины, диска, выжимного, маховика, вилки, привода и сопутствующих деталей. После установки проверяется включение передач и работа сцепления под нагрузкой.",
+      },
+      {
+        name: "Ограничение скорости самосвала с поднятым кузовом",
+        details: "Установка или настройка системы, которая ограничивает движение/скорость при поднятом кузове. Задача — снизить риск повреждения техники, ворот, линий и инфраструктуры.",
+      },
+    ],
+  },
+  {
+    group: "Отопители, подогреватели, топливо и климат",
+    items: [
+      {
+        name: "Автономные отопители и предпусковые подогреватели",
+        details: "Диагностика запуска, горения, питания, топливоподачи, свечи, вентилятора, циркуляционного насоса, датчиков и ошибок. После ремонта проводится запуск и проверка устойчивой работы.",
+      },
+      {
+        name: "Webasto воздушные и жидкостные",
+        details: "Ремонт воздушных отопителей кабины и жидкостных предпусковых подогревателей двигателя. Проверяются ошибки, камера сгорания, насос, свеча, питание и выхлопная часть.",
+      },
+      {
+        name: "Eberspacher воздушные и жидкостные",
+        details: "Диагностика и ремонт отопителей Eberspacher с проверкой электронного блока, датчиков, нагнетателя, топливного насоса и магистралей.",
+      },
+      {
+        name: "Прамотроник и Планар",
+        details: "Обслуживание и ремонт воздушных и жидкостных отопителей отечественных марок, проверка кодов ошибок, питания, топливоподачи и режима горения.",
+      },
+      {
+        name: "Коды ошибок Webasto, Eberspacher и Планар",
+        details: "Расшифровка кодов, проверка реальной причины ошибки и исключение ситуации, когда меняется исправный узел из-за неверной диагностики.",
+      },
+      {
+        name: "Диагностический стенд для отопителей",
+        details: "Проверка отопителя отдельно от автомобиля: питание, запуск, режимы, стабильность работы, дымность, перегрев, ошибки и повторный запуск.",
+      },
+      {
+        name: "Сепараторы и подогреватели топлива",
+        details: "Установка и обслуживание систем, которые помогают защитить топливную аппаратуру от воды, парафинизации и проблем холодного запуска.",
+      },
+      {
+        name: "Кондиционеры и рефрижераторы",
+        details: "Диагностика герметичности, давления, компрессора, вентиляторов, электрики, датчиков и управляющих цепей. Для рефрижераторов важно сохранить температурный режим перевозки.",
+      },
+    ],
+  },
+  {
+    group: "Тахографы, СКЗИ, карты и контроль транспорта",
+    items: [
+      {
+        name: "Тахографы",
+        details: "Установка, обслуживание и сопровождение тахографического оборудования. Проверяется питание, датчик скорости, пломбы, корректность записи и соответствие требованиям эксплуатации.",
+      },
+      {
+        name: "Тахограф 1381 с СКЗИ",
+        details: "Работы с тахографами, оснащёнными блоком СКЗИ: установка, настройка, проверка корректной работы и подготовка к эксплуатации.",
+      },
+      {
+        name: "Карта водителя",
+        details: "Информационное сопровождение по картам водителя для работы с тахографом, проверка необходимости оформления и правильности использования.",
+      },
+      {
+        name: "Карта водителя ЕСТР",
+        details: "Сопровождение по картам для международных перевозок, где требуется соблюдение режима труда и отдыха по ЕСТР.",
+      },
+      {
+        name: "FAQ и нормативные требования по тахографии",
+        details: "Разъяснение требований к тахографам, режимам, документам, эксплуатации и типовым ошибкам перевозчиков.",
+      },
+      {
+        name: "Подключение к РНИС города Москвы",
+        details: "Подключение транспорта к региональной навигационно-информационной системе, проверка передачи данных и корректности отображения техники.",
+      },
+      {
+        name: "АСН по Постановлению Правительства РФ №2216",
+        details: "Работы с аппаратурой спутниковой навигации, необходимой для отдельных категорий перевозок. Важно правильно подобрать оборудование и проверить передачу данных.",
+      },
+    ],
+  },
+  {
+    group: "ДОПОГ, цистерны и опасные грузы",
+    items: [
+      {
+        name: "ДОПОГ / переоборудование под перевозку опасных грузов",
+        details: "Комплектация и дооборудование автомобилей под требования перевозки опасных грузов: электрика, маркировка, оборудование, защитные элементы и проверка соответствия.",
+      },
+      {
+        name: "Экспертное заключение о соответствии ДОПОГ",
+        details: "Проверка транспортного средства и подготовка заключения о соответствии требованиям перевозки опасных грузов. Для перевозчика это снижает риск отказа, штрафов и простоя.",
+      },
+      {
+        name: "Устройство ограничения скорости",
+        details: "Установка и настройка ограничителя скорости, проверка корректности ограничения и работоспособности системы.",
+      },
+      {
+        name: "Дистанционный выключатель массы",
+        details: "Монтаж аварийного/дистанционного отключения аккумуляторной массы с проверкой силовых цепей, управления и безопасности эксплуатации.",
+      },
+      {
+        name: "Защита топливного бака",
+        details: "Установка защитных элементов для снижения риска повреждения бака и утечки топлива при эксплуатации коммерческого транспорта.",
+      },
+      {
+        name: "Комплектация автомобилей под ДОПОГ",
+        details: "Подбор и установка обязательного оборудования, проверка соответствия комплектации классу перевозимых опасных грузов и требованиям контролирующих органов.",
+      },
+      {
+        name: "Испытания и проверка цистерн по главе 6.8 ДОПОГ",
+        details: "Проверки цистерн, которые важны для допуска к перевозке опасных грузов. Работы требуют соблюдения регламентов, фиксации результатов и корректного оформления документов.",
+      },
+      {
+        name: "Метрологическая поверка цистерн",
+        details: "Поверка вместимости и измерительных характеристик цистерн с оформлением результатов в установленном порядке.",
+      },
+    ],
+  },
+  {
+    group: "Метрология, температура и документы",
+    items: [
+      {
+        name: "Метрологическая поверка автокомпонентов",
+        details: "Поверка компонентов, для которых требуется подтверждение метрологических характеристик. Это важно для законной эксплуатации и прохождения проверок.",
+      },
+      {
+        name: "Метрологическая поверка тахографов",
+        details: "Проверка параметров тахографического оборудования и оформление результата поверки/проверки в соответствии с установленными требованиями.",
+      },
+      {
+        name: "Метрологическая поверка регистраторов температуры",
+        details: "Проверка приборов, фиксирующих температурный режим перевозки. Особенно важно для фармацевтики, продуктов и грузов с температурным режимом.",
+      },
+      {
+        name: "Валидация и температурное картирование автотранспорта и авторефрижераторов",
+        details: "Проверка распределения температуры в кузове/рефрижераторе, выявление зон риска и оформление результатов для подтверждения пригодности транспорта.",
+      },
+      {
+        name: "Подготовка документов на лицензию международного перевозчика",
+        details: "Сопровождение по сбору и подготовке документов, необходимых для получения лицензии международного перевозчика.",
+      },
+      {
+        name: "Юридическое сопровождение",
+        details: "Консультации и сопровождение перевозчиков по вопросам требований, документов, соответствия транспорта и снижения регуляторных рисков.",
+      },
+    ],
+  },
+  {
+    group: "Топливные системы, безопасность и спецработы",
+    items: [
+      {
+        name: "Ремонт топливной системы Common Rail",
+        details: "Диагностика давления, форсунок, ТНВД, датчиков, регуляторов и электронного управления топливной системой. Работы выполняются после проверки фактических параметров, а не только по коду ошибки.",
+      },
+      {
+        name: "Система контроля слепых зон",
+        details: "Установка и настройка систем, которые помогают водителю контролировать зоны вокруг грузовика, снижая риск ДТП при перестроении, повороте и движении в плотном потоке.",
+      },
+      {
+        name: "Сварочный участок по ремонту спецтехники",
+        details: "Сварочные работы по спецтехнике и надстройкам. На сайте отдельно указано, что сварочные работы контролируются лабораторией неразрушающего контроля.",
+      },
+    ],
+  },
+];
+
+const brands = ["MAN", "Scania", "DAF", "Volvo", "Mercedes-Benz", "Renault Trucks", "IVECO", "КАМАЗ", "МАЗ", "Sitrak", "FAW", "Foton", "Shacman", "Dongfeng", "Hino", "JAC", "Howo", "ГАЗ", "ЗИЛ", "Урал"];
+
+const steps = [
+  "Позвонить в техцентр",
+  "Описать автомобиль и симптомы",
+  "Согласовать время приезда",
+  "Провести диагностику на месте",
+  "Согласовать ремонт и получить результат",
+];
+
+const advantages = [
+  "Запись только по телефону — без лишних форм и ожидания ответа из CRM",
+  "Работа только с коммерческим транспортом",
+  "Узкая специализация на электрике, пневматике, тахографии, ДОПОГ и сложной диагностике",
+  "Опыт работы с европейскими, российскими и азиатскими грузовиками",
+  "Охраняемая территория и удобный заезд с Новорязанского шоссе",
+  "Фокус на причине неисправности, а не на замене всего подряд",
+];
+
+function runDataTests() {
+  if (typeof console === "undefined") return;
+
+  console.assert(serviceHighlights.length === 4, "Expected exactly 4 highlight cards");
+  console.assert(allServices.length >= 8, "Expected detailed service groups to be present");
+  console.assert(allServices.some((group) => group.group.includes("ДОПОГ")), "Expected ADR/DOPG service group");
+  console.assert(allServices.some((group) => group.items.some((item) => item.name.includes("Тахограф"))), "Expected tachograph service item");
+  console.assert(allServices.some((group) => group.items.some((item) => item.name.includes("Common Rail"))), "Expected Common Rail service item");
+  console.assert(brands.includes("MAN") && brands.includes("КАМАЗ"), "Expected key truck brands to be present");
+  console.assert(steps[0].toLowerCase().includes("позвон"), "Expected phone-only booking process");
+  console.assert(CONTACT_PHONE_HREF === "tel:+74956603060", "Expected valid phone href");
+  console.assert(YANDEX_MAP_SRC.includes("yandex.ru/map-widget"), "Expected Yandex map widget URL");
+  console.assert(COMPANY_NAME.includes("контакт"), "Expected company name to be present");
+  console.assert(typeof Reveal === "function", "Expected Reveal animation component to exist");
+  console.assert(typeof Section === "function", "Expected Section wrapper component to exist");
+  console.assert(allServices.reduce((count, group) => count + group.items.length, 0) > 35, "Expected visible detailed services list to contain more than 35 service items");
+  console.assert(allServices.every((group) => group.items.every((item) => item.name && item.details)), "Expected every service to have name and details");
+  console.assert(!Object.prototype.hasOwnProperty.call(globalThis, "Phone"), "Expected no lucide-react icon globals to be required");
+}
+
+runDataTests();
+
+export default function NadezhnyKontaktLanding() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const nav = useMemo(
+    () => [
+      ["Услуги", "#services"],
+      ["Все услуги", "#all-services"],
+      ["Как записаться", "#process"],
+      ["Карта", "#map"],
+      ["Контакты", "#contacts"],
+    ],
+    []
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 lg:px-8">
+          <a href="#top" className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-yellow-400 text-slate-950 shadow-lg shadow-yellow-400/20">
+              <Icon name="truck" className="text-2xl" />
+            </div>
+            <div>
+              <div className="text-lg font-bold leading-tight">{COMPANY_NAME}</div>
+              <div className="text-xs text-slate-400">Грузовой техцентр</div>
+            </div>
+          </a>
+
+          <nav className="hidden items-center gap-7 text-sm text-slate-300 md:flex">
+            {nav.map(([label, href]) => (
+              <a key={label} href={href} className="transition hover:text-yellow-300">
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="hidden items-center gap-3 md:flex">
+            <a href={CONTACT_PHONE_HREF} className="text-sm font-semibold text-yellow-300">
+              {CONTACT_PHONE_DISPLAY}
+            </a>
+            <Button href={CONTACT_PHONE_HREF} className="py-3 text-sm">
+              Записаться звонком
+            </Button>
+          </div>
+
+          <button
+            className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-2xl md:hidden"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
+          >
+            <Icon name={menuOpen ? "close" : "menu"} />
+          </button>
+        </div>
+
+        {menuOpen && (
+          <div className="border-t border-white/10 px-4 py-4 md:hidden">
+            <div className="flex flex-col gap-4 text-slate-200">
+              {nav.map(([label, href]) => (
+                <a key={label} href={href} onClick={() => setMenuOpen(false)}>
+                  {label}
+                </a>
+              ))}
+              <a href={CONTACT_PHONE_HREF} className="font-semibold text-yellow-300">
+                {CONTACT_PHONE_DISPLAY}
+              </a>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main id="top">
+        <section className="relative overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(250,204,21,0.18),transparent_35%),radial-gradient(circle_at_left,rgba(59,130,246,0.12),transparent_30%)]" />
+          <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-20 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:py-28">
+            <Reveal>
+              <div>
+                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-4 py-2 text-sm text-yellow-200">
+                  <Icon name="shield" className="h-4 w-4" /> Работаем с коммерческим транспортом с 2004 года
+                </div>
+                <h1 className="max-w-4xl text-4xl font-black leading-tight tracking-tight md:text-6xl">
+                  Ремонт электрики, пневматики, тахографов, ДОПОГ и сложных систем грузовиков
+                </h1>
+                <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300">
+                  Запись только по телефону. Позвоните, назовите марку, модель, симптомы, ошибки на панели и удобное время приезда — мастер сразу подскажет порядок диагностики.
+                </p>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Button href={CONTACT_PHONE_HREF}>
+                    <Icon name="call" className="mr-2" /> Записаться по телефону
+                  </Button>
+                  <Button href="#all-services" variant="outline">
+                    Смотреть все услуги <Icon name="arrow" className="ml-2" />
+                  </Button>
+                </div>
+                <div className="mt-8 grid gap-3 text-sm text-slate-300 sm:grid-cols-3">
+                  <div className="flex items-center gap-2"><Icon name="clock" className="text-yellow-300" /> 8:30–19:00</div>
+                  <div className="flex items-center gap-2"><Icon name="pin" className="text-yellow-300" /> Люберцы, М5</div>
+                  <div className="flex items-center gap-2"><Icon name="check" className="text-yellow-300" /> Только звонок, без формы</div>
+                </div>
+              </div>
+            </Reveal>
+
+            <Reveal delay={120}>
+              <Card className="border-white/10 bg-white/10 shadow-2xl shadow-black/30 backdrop-blur">
+                <div className="p-6 md:p-8">
+                  <div className="mb-6 flex items-center gap-3">
+                    <div className="rounded-2xl bg-yellow-400 p-3 text-slate-950"><Icon name="phone" className="text-2xl" /></div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">Запись только звонком</h2>
+                      <p className="text-sm text-slate-300">Форму убрали: клиент сразу звонит в техцентр.</p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-3xl border border-yellow-300/30 bg-yellow-300/10 p-5">
+                    <p className="text-sm font-bold uppercase tracking-widest text-yellow-300">Телефон для записи</p>
+                    <a href={CONTACT_PHONE_HREF} className="mt-2 block text-3xl font-black text-white md:text-4xl">{CONTACT_PHONE_DISPLAY}</a>
+                    <p className="mt-4 leading-7 text-slate-300">
+                      При звонке лучше сразу назвать: марку и модель, год выпуска, тип кузова/прицепа, симптомы, коды ошибок, срочность, нужна ли диагностика ABS/EBS, AdBlue, тахографа, пневматики или ДОПОГ.
+                    </p>
+                    <Button href={CONTACT_PHONE_HREF} className="mt-6 w-full py-6">Позвонить сейчас</Button>
+                  </div>
+
+                  <div className="mt-5 rounded-3xl border border-white/10 bg-slate-900 p-5 text-sm leading-7 text-slate-300">
+                    <div className="mb-2 font-bold text-white">Почему без формы</div>
+                    Для грузового сервиса важна скорость: по телефону можно сразу уточнить габариты, заезд, занятость постов, характер неисправности и возможность принять машину сегодня.
+                  </div>
+                </div>
+              </Card>
+            </Reveal>
+          </div>
+        </section>
+
+        <Section id="services" className="mx-auto max-w-7xl px-4 py-18 lg:px-8">
+          <div className="mb-10 max-w-3xl">
+            <p className="mb-3 text-sm font-bold uppercase tracking-widest text-yellow-300">Основные направления</p>
+            <h2 className="text-3xl font-black md:text-5xl">Не общая СТО, а техцентр под коммерческую технику</h2>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {serviceHighlights.map((service, index) => (
+              <Reveal key={service.title} delay={index * 90}>
+                <Card className="group h-full border-white/10 bg-white/[0.06] transition hover:-translate-y-1 hover:bg-white/[0.09]">
+                  <div className="p-6">
+                    <div className="mb-5 flex h-13 w-13 items-center justify-center rounded-2xl bg-yellow-400/15 text-yellow-300">
+                      <Icon name={service.icon} className="text-2xl" />
+                    </div>
+                    <h3 className="mb-3 text-xl font-bold text-white">{service.title}</h3>
+                    <p className="leading-7 text-slate-300">{service.text}</p>
+                  </div>
+                </Card>
+              </Reveal>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="all-services" className="bg-white py-18 text-slate-950">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
+            <div className="mb-10 max-w-4xl">
+              <p className="mb-3 text-sm font-bold uppercase tracking-widest text-slate-500">Полный перечень услуг</p>
+              <h2 className="text-3xl font-black md:text-5xl">Все услуги с подробностями: что делают и как проходит работа</h2>
+              <p className="mt-5 text-lg leading-8 text-slate-600">
+                Раздел построен по фактическому меню услуг сайта «Надёжный контакт» и расширен понятными пояснениями для клиента: что проверяется, зачем это нужно и какой результат ожидается.
+              </p>
+            </div>
+
+            <div className="space-y-6">
+              {allServices.map((group, groupIndex) => (
+                <Reveal key={group.group} delay={Math.min(groupIndex * 70, 420)}>
+                  <Card className="border-slate-200 bg-slate-50">
+                    <div className="p-6 md:p-8">
+                      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                        <h3 className="text-2xl font-black md:text-3xl">
+                          <span className="mr-3 text-yellow-600">{String(groupIndex + 1).padStart(2, "0")}</span>
+                          {group.group}
+                        </h3>
+                        <div className="rounded-full bg-slate-950 px-4 py-2 text-sm font-bold text-yellow-300">{group.items.length} услуг</div>
+                      </div>
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        {group.items.map((item) => (
+                          <div key={item.name} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div className="mb-3 flex items-start gap-3">
+                              <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-yellow-400 text-sm font-black text-slate-950">
+                                <Icon name="check" />
+                              </div>
+                              <h4 className="text-lg font-black">{item.name}</h4>
+                            </div>
+                            <p className="leading-7 text-slate-600">{item.details}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </Section>
+
+        <Section id="advantages" className="mx-auto max-w-7xl px-4 py-18 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+            <div>
+              <p className="mb-3 text-sm font-bold uppercase tracking-widest text-yellow-300">Почему выбирают</p>
+              <h2 className="text-3xl font-black md:text-5xl">Техцентр для бизнеса, где простой машины — это деньги</h2>
+              <p className="mt-5 text-lg leading-8 text-slate-300">
+                Сайт продаёт не “ремонт”, а снижение риска: меньше простоя, понятная диагностика, ответственность за результат и работа с коммерческой техникой.
+              </p>
+            </div>
+            <div className="grid gap-4">
+              {advantages.map((item, index) => (
+                <Reveal key={item} delay={index * 80}>
+                  <div className="flex gap-4 rounded-3xl border border-white/10 bg-white/[0.06] p-5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-yellow-400 text-sm font-bold text-slate-950">{index + 1}</div>
+                    <p className="font-semibold leading-7 text-slate-200">{item}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </Section>
+
+        <Section className="mx-auto max-w-7xl px-4 py-18 lg:px-8">
+          <div className="rounded-[2rem] border border-white/10 bg-white/[0.06] p-6 md:p-10">
+            <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div>
+                <p className="mb-3 text-sm font-bold uppercase tracking-widest text-yellow-300">Марки техники</p>
+                <h2 className="text-3xl font-black md:text-4xl">Работаем с европейскими, российскими и азиатскими грузовиками</h2>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {brands.map((brand, index) => (
+                <Reveal key={brand} delay={Math.min(index * 35, 420)} className="inline-flex">
+                  <span className="rounded-full border border-white/10 bg-slate-900 px-4 py-2 text-sm text-slate-200">{brand}</span>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </Section>
+
+        <Section id="process" className="bg-slate-900 py-18">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
+            <div className="mb-10 max-w-3xl">
+              <p className="mb-3 text-sm font-bold uppercase tracking-widest text-yellow-300">Как записаться</p>
+              <h2 className="text-3xl font-black md:text-5xl">Только звонок: быстрее и понятнее для грузового сервиса</h2>
+            </div>
+            <div className="grid gap-4 md:grid-cols-5">
+              {steps.map((step, index) => (
+                <Reveal key={step} delay={index * 90}>
+                  <div className="h-full rounded-3xl border border-white/10 bg-slate-950 p-5">
+                    <div className="mb-8 text-4xl font-black text-yellow-300/70">0{index + 1}</div>
+                    <p className="font-bold leading-7">{step}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+            <Reveal delay={220}>
+              <div className="mt-8 rounded-3xl border border-yellow-300/30 bg-yellow-300/10 p-6">
+                <p className="text-lg font-bold text-yellow-200">Для записи не нужна форма. Главная кнопка сайта должна вести на звонок.</p>
+                <p className="mt-3 leading-7 text-slate-300">
+                  Это снижает риск потерять клиента: водитель или механик сразу получает ответ, а мастер сразу понимает, есть ли пост, какой нужен специалист и сколько времени закладывать на диагностику.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </Section>
+
+        <Section id="map" className="mx-auto max-w-7xl px-4 py-18 lg:px-8">
+          <div className="mb-10 max-w-3xl">
+            <p className="mb-3 text-sm font-bold uppercase tracking-widest text-yellow-300">Карта и внешний вид здания</p>
+            <h2 className="text-3xl font-black md:text-5xl">Окно Яндекс.Карт, чтобы клиент заранее видел куда ехать</h2>
+            <p className="mt-5 text-lg leading-8 text-slate-300">
+              Встроенная карта помогает построить маршрут, посмотреть территорию, подъезд и фотографии/панораму места в Яндекс.Картах.
+            </p>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+            <Reveal delay={80}>
+              <Card className="overflow-hidden border-white/10 bg-white/[0.06]">
+                <iframe title="Яндекс Карта — Надёжный контакт" src={YANDEX_MAP_SRC} className="h-[460px] w-full border-0" allowFullScreen loading="lazy" />
+              </Card>
+            </Reveal>
+
+            <Reveal delay={180}>
+              <Card className="border-white/10 bg-white/[0.06]">
+                <div className="space-y-5 p-8">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-400 text-2xl text-slate-950"><Icon name="map" /></div>
+                  <h3 className="text-2xl font-bold text-white">Как использовать блок на боевом сайте</h3>
+                  <p className="leading-7 text-slate-300">
+                    В iframe открывается карточка/поиск в Яндекс.Картах. Пользователь может приблизить карту, построить маршрут и перейти в Яндекс.Карты, чтобы посмотреть фото здания, панораму и подъезд к территории.
+                  </p>
+                  <div className="rounded-3xl border border-white/10 bg-slate-900 p-5 text-sm leading-7 text-slate-300">
+                    Для точной панорамы лучше взять готовый embed-код из карточки организации в Яндекс.Картах после подтверждения геометки. Тогда на сайте будет открываться не просто карта, а конкретный вид здания.
+                  </div>
+                  <Button href={YANDEX_ROUTE_URL} target="_blank" className="w-full py-6">Открыть в Яндекс.Картах</Button>
+                </div>
+              </Card>
+            </Reveal>
+          </div>
+        </Section>
+
+        <Section className="mx-auto max-w-7xl px-4 py-18 lg:px-8">
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Reveal className="lg:col-span-2">
+              <Card className="h-full border-white/10 bg-yellow-400 text-slate-950">
+                <div className="p-8">
+                  <div className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-widest"><Icon name="star" /> Главный оффер</div>
+                  <h2 className="text-3xl font-black md:text-5xl">Позвоните перед приездом — мастер сразу скажет, как лучше поставить машину на диагностику</h2>
+                  <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-800">
+                    Для перевозчика важно быстро понять: можно ехать, нужен срочный ремонт или требуется плановая замена. Поэтому сайт ведёт не в форму, а напрямую на звонок.
+                  </p>
+                </div>
+              </Card>
+            </Reveal>
+
+            <Reveal delay={120}>
+              <Card id="contacts" className="border-white/10 bg-white/[0.06]">
+                <div className="space-y-5 p-8">
+                  <h3 className="text-2xl font-bold text-white">Контакты</h3>
+                  <div className="flex gap-3 text-slate-300"><Icon name="phone" className="text-yellow-300" /> <a href={CONTACT_PHONE_HREF}>{CONTACT_PHONE_DISPLAY}</a></div>
+                  <div className="flex gap-3 text-slate-300"><Icon name="clock" className="text-yellow-300" /> 8:30–19:00</div>
+                  <div className="flex gap-3 text-slate-300"><Icon name="pin" className="text-yellow-300" /> {ADDRESS}</div>
+                  <div className="flex gap-3 text-slate-300"><Icon name="file" className="text-yellow-300" /> {EMAIL}</div>
+                  <Button href={CONTACT_PHONE_HREF} className="w-full py-6">Записаться звонком</Button>
+                  <Button href={YANDEX_ROUTE_URL} target="_blank" variant="outline" className="w-full py-6">Построить маршрут</Button>
+                </div>
+              </Card>
+            </Reveal>
+          </div>
+        </Section>
+      </main>
+
+      <footer className="border-t border-white/10 px-4 py-8 text-sm text-slate-400 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 md:flex-row">
+          <p>© 2026 {COMPANY_NAME}. Грузовой техцентр.</p>
+          <p>На сайте остаются обязательные юридические страницы: политика конфиденциальности, согласие на обработку ПДн, реквизиты и cookie-уведомление.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
